@@ -23,6 +23,8 @@ if [ "$1 $2 $3" = "plugin marketplace list" ]; then
     [ -e "$FAKE_STATE/list_fails" ] && exit 1
     if [ -e "$FAKE_STATE/list_garbage" ]; then
         echo "not json at all"
+    elif [ -e "$FAKE_STATE/fork_marketplace" ]; then
+        printf '[\\n  {\\n    "name": "gen0sec-skills-fork"\\n  }\\n]\\n'
     elif [ -e "$FAKE_STATE/old_marketplace" ]; then
         printf '[\\n  {\\n    "name": "gen0sec-skills",\\n    "source": "github",\\n    "repo": "gen0sec/agent-skills"\\n  }\\n]\\n'
     else
@@ -212,6 +214,8 @@ class PluginInstallTest(InstallCase):
             [
                 LIST,
                 f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope user",
+                f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope project",
+                f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope local",
                 "plugin marketplace remove gen0sec-skills",
                 "plugin marketplace add gen0sec/agent-skills --scope user",
                 "plugin marketplace update gen0sec",
@@ -219,12 +223,34 @@ class PluginInstallTest(InstallCase):
             ],
         )
 
-    def test_migration_uses_the_scope(self):
+    def test_migration_uninstalls_at_every_scope_whatever_the_install_scope(self):
         (self.state / "old_marketplace").touch()
         self.run_install("--scope", "project")
+        old = f"{PLUGIN_NAME}@gen0sec-skills"
+        self.assertEqual(
+            self.calls()[:5],
+            [
+                LIST,
+                f"plugin uninstall {old} --scope user",
+                f"plugin uninstall {old} --scope project",
+                f"plugin uninstall {old} --scope local",
+                "plugin marketplace remove gen0sec-skills",
+            ],
+        )
+        self.assertEqual(
+            self.calls()[5],
+            "plugin marketplace add gen0sec/agent-skills --scope project",
+        )
+
+    def test_a_marketplace_named_like_a_prefix_match_is_left_alone(self):
+        (self.state / "fork_marketplace").touch()
+        proc = self.run_install()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        joined = " ".join(self.calls())
+        self.assertNotIn("uninstall", joined)
+        self.assertNotIn("marketplace remove", joined)
         self.assertIn(
-            f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope project",
-            self.calls(),
+            f"plugin install {PLUGIN_NAME}@gen0sec --scope user", self.calls()
         )
 
     def test_migration_goes_on_when_the_old_plugin_is_not_installed(self):
@@ -250,7 +276,11 @@ class PluginInstallTest(InstallCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(self.calls(), [LIST])
         out = proc.stdout
-        self.assertIn(f"claude plugin uninstall {PLUGIN_NAME}@gen0sec-skills", out)
+        for scope in ("user", "project", "local"):
+            self.assertIn(
+                f"claude plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope {scope}",
+                out,
+            )
         self.assertLess(
             out.index("marketplace remove gen0sec-skills"),
             out.index("marketplace add gen0sec/agent-skills"),

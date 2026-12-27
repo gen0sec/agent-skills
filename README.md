@@ -188,7 +188,8 @@ from the `--no-skill` command above.
 The plugin was called `gen0sec-management-api` and is now `gen0sec`, with
 every skill in this repository. The marketplace was called `gen0sec-skills`
 and is now `gen0sec`, so the install id is `gen0sec@gen0sec`. The installer
-removes the old marketplace and plugin for you. To move by hand:
+removes the old marketplace and plugin for you. A project or local install is
+removed only for the project the installer runs in. To move by hand:
 
 ```sh
 claude plugin uninstall gen0sec@gen0sec-skills --scope user

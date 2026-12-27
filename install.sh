@@ -68,8 +68,11 @@ migrate_old_marketplace() {
             ;;
     esac
     if printf '%s\n' "$listing" | grep -Eq "\"name\" *: *\"$OLD_MARKETPLACE\""; then
-        # Not installed is fine: the marketplace is removed either way.
-        run claude plugin uninstall "$PLUGIN@$OLD_MARKETPLACE" --scope "$SCOPE" || true
+        # `marketplace remove` drops the marketplace at every scope, so the
+        # old plugin goes at every scope too. Not installed is fine.
+        for old_scope in user project local; do
+            run claude plugin uninstall "$PLUGIN@$OLD_MARKETPLACE" --scope "$old_scope" || true
+        done
         run claude plugin marketplace remove "$OLD_MARKETPLACE"
     fi
 }
