@@ -31,8 +31,67 @@ npx skills add gen0sec/agent-skills --skill gen0sec-rules -y
 ```
 
 The skills CLI copies only the skills. `gen0sec-rules` needs the Gen0Sec MCP
-server: connect it with your agent's own MCP setup, at
-`https://mcp.gen0sec.com/mcp`.
+server: see the next section.
+
+### Connect the MCP server in other agents
+
+The skills CLI copies only the skills. `gen0sec-rules` needs the Gen0Sec MCP
+server at `https://mcp.gen0sec.com/mcp`. It is a remote HTTP server that signs
+you in with OAuth, so no key goes in any config below. The Management API
+skill still reads `GEN0SEC_API_KEY` from the environment in every agent.
+
+#### Cursor
+
+Add this to `~/.cursor/mcp.json`, or to `.cursor/mcp.json` in a project:
+
+```json
+{ "mcpServers": { "gen0sec": { "url": "https://mcp.gen0sec.com/mcp" } } }
+```
+
+Or use the [install link](cursor://anysphere.cursor-deeplink/mcp/install?name=gen0sec&config=eyJ1cmwiOiJodHRwczovL21jcC5nZW4wc2VjLmNvbS9tY3AifQ%3D%3D).
+Docs: [MCP](https://docs.grok.com/build/agents-window/mcp) and
+[install links](https://docs.grok.com/build/agents-window/mcp/install-links).
+
+#### VS Code with GitHub Copilot
+
+Add this to `.vscode/mcp.json`:
+
+```json
+{ "servers": { "gen0sec": { "type": "http", "url": "https://mcp.gen0sec.com/mcp" } } }
+```
+
+Docs: [MCP servers in VS Code](https://code.visualstudio.com/docs/copilot/customization/mcp-servers).
+
+#### OpenAI Codex CLI
+
+Add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.gen0sec]
+url = "https://mcp.gen0sec.com/mcp"
+```
+
+Then sign in with `codex mcp login gen0sec` (add `--no-browser` on a headless
+machine). Docs: [Codex MCP](https://learn.chatgpt.com/docs/extend/mcp?surface=cli).
+
+#### Gemini CLI
+
+```sh
+gemini mcp add --transport http gen0sec https://mcp.gen0sec.com/mcp
+```
+
+Then run `/mcp auth gen0sec` inside Gemini CLI. The browser sign-in needs a
+local browser. Docs: [MCP servers](https://geminicli.com/docs/tools/mcp-server/).
+
+#### Windsurf
+
+Add this to `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{ "mcpServers": { "gen0sec": { "serverUrl": "https://mcp.gen0sec.com/mcp" } } }
+```
+
+Docs: [Cascade MCP](https://docs.devin.ai/windsurf/plugins/cascade/mcp).
 
 ### Claude Code plugin
 
