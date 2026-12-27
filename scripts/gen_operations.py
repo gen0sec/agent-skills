@@ -49,7 +49,7 @@ def load_spec(source):
     if source.startswith(("http://", "https://")):
         if not source.startswith("https://"):
             raise ValueError("the spec URL must be https")
-        req = urllib.request.Request(source, headers={"User-Agent": "gen0sec-skills"})
+        req = urllib.request.Request(source, headers={"User-Agent": "gen0sec-agent-skills"})
         with urllib.request.urlopen(req, timeout=30) as resp:
             data = resp.read()
     else:
