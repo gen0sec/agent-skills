@@ -15,9 +15,21 @@ SKILL_NAME = "gen0sec-management-api"
 PLUGIN_NAME = "gen0sec"
 SENTINEL = "g0s-sentinel-0123456789abcdef"
 SYSTEM_PATH = "/usr/bin:/bin"
+LIST = "plugin marketplace list --json"
 
 FAKE_CLAUDE = """#!/bin/sh
 printf '%s\\n' "$*" >> "$FAKE_LOG"
+if [ "$1 $2 $3" = "plugin marketplace list" ]; then
+    [ -e "$FAKE_STATE/list_fails" ] && exit 1
+    if [ -e "$FAKE_STATE/list_garbage" ]; then
+        echo "not json at all"
+    elif [ -e "$FAKE_STATE/old_marketplace" ]; then
+        printf '[\\n  {\\n    "name": "gen0sec-skills",\\n    "source": "github",\\n    "repo": "gen0sec/agent-skills"\\n  }\\n]\\n'
+    else
+        printf '[\\n  {\\n    "name": "other",\\n    "repo": "x/gen0sec-skills"\\n  }\\n]\\n'
+    fi
+    exit 0
+fi
 if [ "$1 $2" = "mcp get" ]; then
     [ -e "$FAKE_STATE/mcp" ] && exit 0
     exit 1
@@ -98,7 +110,7 @@ class InstallCase(unittest.TestCase):
         with tarfile.open(path, "w:gz") as tar:
             data = body.encode()
             for name in names:
-                info = tarfile.TarInfo(f"skills-main/skills/{name}/SKILL.md")
+                info = tarfile.TarInfo(f"agent-skills-main/skills/{name}/SKILL.md")
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
         return path
@@ -111,9 +123,10 @@ class PluginInstallTest(InstallCase):
         self.assertEqual(
             self.calls(),
             [
-                "plugin marketplace add gen0sec/skills --scope user",
-                "plugin marketplace update gen0sec-skills",
-                f"plugin install {PLUGIN_NAME}@gen0sec-skills --scope user",
+                LIST,
+                "plugin marketplace add gen0sec/agent-skills --scope user",
+                "plugin marketplace update gen0sec",
+                f"plugin install {PLUGIN_NAME}@gen0sec --scope user",
             ],
         )
 
@@ -123,7 +136,7 @@ class PluginInstallTest(InstallCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(
             [c.split()[1] for c in self.calls() if c.startswith("plugin ")],
-            ["marketplace", "marketplace", "install"],
+            ["marketplace", "marketplace", "marketplace", "install"],
         )
 
     def test_default_does_not_add_the_bundled_mcp_server_twice(self):
@@ -149,15 +162,16 @@ class PluginInstallTest(InstallCase):
         self.assertEqual(
             self.calls(),
             [
-                "plugin marketplace add gen0sec/skills --scope project",
-                "plugin marketplace update gen0sec-skills",
-                f"plugin install {PLUGIN_NAME}@gen0sec-skills --scope project",
+                LIST,
+                "plugin marketplace add gen0sec/agent-skills --scope project",
+                "plugin marketplace update gen0sec",
+                f"plugin install {PLUGIN_NAME}@gen0sec --scope project",
             ],
         )
 
     def test_scope_equals_form(self):
         self.run_install("--scope=project")
-        self.assertIn("--scope project", self.calls()[0])
+        self.assertIn("--scope project", self.calls()[1])
 
     def test_bad_scope_is_a_usage_error(self):
         proc = self.run_install("--scope", "local")
@@ -168,17 +182,98 @@ class PluginInstallTest(InstallCase):
     def test_no_mcp_still_installs_the_plugin_and_says_the_server_is_bundled(self):
         proc = self.run_install("--no-mcp")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(len(self.calls()), 3)
+        self.assertEqual(len(self.calls()), 4)
         self.assertIn("bundles", proc.stdout)
 
     def test_dry_run_prints_commands_and_runs_none(self):
         proc = self.run_install("--dry-run")
         self.assertEqual(proc.returncode, 0, proc.stderr)
-        self.assertEqual(self.calls(), [])
-        self.assertIn("claude plugin marketplace add gen0sec/skills", proc.stdout)
-        self.assertIn("claude plugin marketplace update gen0sec-skills", proc.stdout)
+        self.assertEqual(self.calls(), [LIST])
+        self.assertIn("claude plugin marketplace add gen0sec/agent-skills", proc.stdout)
+        self.assertIn("claude plugin marketplace update gen0sec", proc.stdout)
+        self.assertIn(f"claude plugin install {PLUGIN_NAME}@gen0sec", proc.stdout)
+
+    def test_without_the_old_marketplace_no_migration_runs(self):
+        self.run_install()
+        migration = [
+            c
+            for c in self.calls()
+            if "gen0sec-skills" in c and not c.startswith("plugin marketplace list")
+        ]
+        self.assertEqual(migration, [])
+        self.assertNotIn("uninstall", " ".join(self.calls()))
+
+    def test_the_old_marketplace_is_removed_before_the_add(self):
+        (self.state / "old_marketplace").touch()
+        proc = self.run_install()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(
+            self.calls(),
+            [
+                LIST,
+                f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope user",
+                "plugin marketplace remove gen0sec-skills",
+                "plugin marketplace add gen0sec/agent-skills --scope user",
+                "plugin marketplace update gen0sec",
+                f"plugin install {PLUGIN_NAME}@gen0sec --scope user",
+            ],
+        )
+
+    def test_migration_uses_the_scope(self):
+        (self.state / "old_marketplace").touch()
+        self.run_install("--scope", "project")
         self.assertIn(
-            f"claude plugin install {PLUGIN_NAME}@gen0sec-skills", proc.stdout
+            f"plugin uninstall {PLUGIN_NAME}@gen0sec-skills --scope project",
+            self.calls(),
+        )
+
+    def test_migration_goes_on_when_the_old_plugin_is_not_installed(self):
+        (self.state / "old_marketplace").touch()
+        (self.bin / "claude").write_text(
+            FAKE_CLAUDE.replace(
+                'if [ "$1 $2 $3" = "plugin marketplace list" ]',
+                'if [ "$1 $2" = "plugin uninstall" ]; then exit 1; fi\n'
+                'if [ "$1 $2 $3" = "plugin marketplace list" ]',
+                1,
+            )
+        )
+        proc = self.run_install()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("plugin marketplace remove gen0sec-skills", self.calls())
+        self.assertIn(
+            f"plugin install {PLUGIN_NAME}@gen0sec --scope user", self.calls()
+        )
+
+    def test_dry_run_prints_the_migration_and_changes_nothing(self):
+        (self.state / "old_marketplace").touch()
+        proc = self.run_install("--dry-run")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(self.calls(), [LIST])
+        out = proc.stdout
+        self.assertIn(f"claude plugin uninstall {PLUGIN_NAME}@gen0sec-skills", out)
+        self.assertLess(
+            out.index("marketplace remove gen0sec-skills"),
+            out.index("marketplace add gen0sec/agent-skills"),
+        )
+
+    def test_unreadable_list_output_skips_the_migration_and_goes_on(self):
+        (self.state / "list_garbage").touch()
+        (self.state / "old_marketplace").touch()
+        proc = self.run_install()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("skip", (proc.stdout + proc.stderr).lower())
+        self.assertNotIn("uninstall", " ".join(self.calls()))
+        self.assertIn(
+            f"plugin install {PLUGIN_NAME}@gen0sec --scope user", self.calls()
+        )
+
+    def test_a_failing_list_command_skips_the_migration_and_goes_on(self):
+        (self.state / "list_fails").touch()
+        proc = self.run_install()
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("skip", (proc.stdout + proc.stderr).lower())
+        self.assertIn(
+            f"plugin install {PLUGIN_NAME}@gen0sec --scope user", self.calls()
         )
 
     def test_help(self):
@@ -334,7 +429,7 @@ class NoClaudeTest(InstallCase):
     def test_tarball_without_the_skill_fails(self):
         path = self.tmp / "bad.tar.gz"
         with tarfile.open(path, "w:gz") as tar:
-            info = tarfile.TarInfo("skills-main/README.md")
+            info = tarfile.TarInfo("agent-skills-main/README.md")
             info.size = 0
             tar.addfile(info, io.BytesIO(b""))
         proc = self.run_install(

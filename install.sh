@@ -1,11 +1,12 @@
 #!/bin/sh
 # Install the Gen0Sec skills for Claude Code.
-#   curl -fsSL https://raw.githubusercontent.com/gen0sec/skills/main/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/gen0sec/skills/main/install.sh | sh -s -- --no-mcp
+#   curl -fsSL https://raw.githubusercontent.com/gen0sec/agent-skills/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/gen0sec/agent-skills/main/install.sh | sh -s -- --no-mcp
 set -eu
 
-REPO="gen0sec/skills"
-MARKETPLACE="gen0sec-skills"
+REPO="gen0sec/agent-skills"
+MARKETPLACE="gen0sec"
+OLD_MARKETPLACE="gen0sec-skills"
 PLUGIN="gen0sec"
 MCP_NAME="gen0sec"
 MCP_URL="https://mcp.gen0sec.com/mcp"
@@ -46,6 +47,30 @@ run() {
     else
         say "+ $*"
         "$@"
+    fi
+}
+
+# migrate_old_marketplace: the marketplace was called gen0sec-skills. Left in
+# place, it would give the machine a second gen0sec plugin and MCP server.
+# The list is read even with --dry-run: it changes nothing. grep, not a JSON
+# parser: the installer must not depend on python3 or jq, and the key
+# "name" with that exact value cannot match the repo or path fields.
+migrate_old_marketplace() {
+    if ! listing=$(claude plugin marketplace list --json 2>/dev/null); then
+        say "Could not list the marketplaces; skipping the migration from $OLD_MARKETPLACE."
+        return 0
+    fi
+    case "$listing" in
+        '['*) ;;
+        *)
+            say "The marketplace list is not JSON; skipping the migration from $OLD_MARKETPLACE."
+            return 0
+            ;;
+    esac
+    if printf '%s\n' "$listing" | grep -Eq "\"name\" *: *\"$OLD_MARKETPLACE\""; then
+        # Not installed is fine: the marketplace is removed either way.
+        run claude plugin uninstall "$PLUGIN@$OLD_MARKETPLACE" --scope "$SCOPE" || true
+        run claude plugin marketplace remove "$OLD_MARKETPLACE"
     fi
 }
 
@@ -183,6 +208,7 @@ main() {
     if [ "$WANT_SKILL" = 1 ]; then
         # The plugin declares the MCP server in its .mcp.json, so installing it
         # connects the server. `claude mcp add` would make a second one.
+        migrate_old_marketplace
         run claude plugin marketplace add "$REPO" --scope "$SCOPE"
         # `add` does not refetch a marketplace the machine already knows.
         run claude plugin marketplace update "$MARKETPLACE"

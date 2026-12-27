@@ -33,7 +33,7 @@ class MarketplaceTest(unittest.TestCase):
 class ReadmeTest(unittest.TestCase):
     def test_readme_documents_both_install_paths(self):
         text = (ROOT / "README.md").read_text()
-        self.assertIn("/plugin marketplace add gen0sec/skills", text)
+        self.assertIn("/plugin marketplace add gen0sec/agent-skills", text)
         self.assertIn("~/.claude/skills", text)
 
 

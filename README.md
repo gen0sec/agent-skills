@@ -1,9 +1,10 @@
-# Gen0Sec skills
+# Gen0Sec agent skills
 
-The `gen0sec` plugin for [Claude Code](https://claude.com/product/claude-code):
-Claude skills for the [Gen0Sec](https://gen0sec.com) platform, plus the Gen0Sec
-MCP server. A skill is a folder with a `SKILL.md` that Claude loads when a
-task matches its description. Installing the plugin gives you all of them.
+Agent skills for the [Gen0Sec](https://gen0sec.com) platform, plus the Gen0Sec
+MCP server. A skill is a folder with a `SKILL.md` that an agent loads when a
+task matches its description. The `gen0sec` plugin for
+[Claude Code](https://claude.com/product/claude-code) and GitHub Copilot CLI
+gives you all of them.
 
 ## Skills
 
@@ -14,10 +15,47 @@ task matches its description. Installing the plugin gives you all of them.
 
 ## Install
 
-Claude Code is the supported client. Run the installer:
+### Any agent
+
+Use the [skills CLI](https://github.com/vercel-labs/skills). It copies the
+skills into the agent you pick:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gen0sec/skills/main/install.sh | sh
+npx skills add gen0sec/agent-skills -y
+```
+
+To install one skill:
+
+```sh
+npx skills add gen0sec/agent-skills --skill gen0sec-rules -y
+```
+
+The skills CLI copies only the skills. `gen0sec-rules` needs the Gen0Sec MCP
+server: connect it with your agent's own MCP setup, at
+`https://mcp.gen0sec.com/mcp`.
+
+### Claude Code plugin
+
+```sh
+claude plugin marketplace add gen0sec/agent-skills
+claude plugin install gen0sec@gen0sec
+```
+
+The plugin bundles the MCP server, so installing it connects the server.
+
+### GitHub Copilot CLI
+
+```sh
+copilot plugin marketplace add gen0sec/agent-skills
+copilot plugin install gen0sec@gen0sec
+```
+
+### The installer for Claude Code
+
+Run the installer:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/gen0sec/agent-skills/main/install.sh | sh
 ```
 
 It adds this repository as a plugin marketplace, installs the
@@ -36,7 +74,7 @@ Then:
 Pass flags after `sh -s --`:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/gen0sec/skills/main/install.sh | sh -s -- --no-mcp
+curl -fsSL https://raw.githubusercontent.com/gen0sec/agent-skills/main/install.sh | sh -s -- --no-mcp
 ```
 
 | Flag | Effect |
@@ -58,9 +96,9 @@ overwrite a different copy without `--force`. The copy has no MCP server.
 The installer runs these:
 
 ```sh
-claude plugin marketplace add gen0sec/skills --scope user
-claude plugin marketplace update gen0sec-skills
-claude plugin install gen0sec@gen0sec-skills --scope user
+claude plugin marketplace add gen0sec/agent-skills --scope user
+claude plugin marketplace update gen0sec
+claude plugin install gen0sec@gen0sec --scope user
 ```
 
 With `--no-skill` it runs this instead, unless a server named `gen0sec`
@@ -71,15 +109,15 @@ claude mcp add --transport http --scope user gen0sec https://mcp.gen0sec.com/mcp
 ```
 
 Inside Claude Code, the plugin commands are
-`/plugin marketplace add gen0sec/skills`,
-`/plugin marketplace update gen0sec-skills` and
-`/plugin install gen0sec@gen0sec-skills`.
+`/plugin marketplace add gen0sec/agent-skills`,
+`/plugin marketplace update gen0sec` and
+`/plugin install gen0sec@gen0sec`.
 
 ### By copying skills
 
 ```sh
-git clone https://github.com/gen0sec/skills.git
-cp -r skills/skills/* ~/.claude/skills/
+git clone https://github.com/gen0sec/agent-skills.git
+cp -r agent-skills/skills/* ~/.claude/skills/
 ```
 
 Use `.claude/skills/` inside a project to share the skills with that project
@@ -89,21 +127,25 @@ from the `--no-skill` command above.
 ### Renamed plugin
 
 The plugin was called `gen0sec-management-api` and is now `gen0sec`, with
-every skill in this repository. If you installed the old name, refresh the
-marketplace and restart Claude Code:
+every skill in this repository. The marketplace was called `gen0sec-skills`
+and is now `gen0sec`, so the install id is `gen0sec@gen0sec`. The installer
+removes the old marketplace and plugin for you. To move by hand:
 
 ```sh
-claude plugin marketplace update gen0sec-skills
+claude plugin uninstall gen0sec@gen0sec-skills --scope user
+claude plugin marketplace remove gen0sec-skills
+claude plugin marketplace add gen0sec/agent-skills
+claude plugin install gen0sec@gen0sec
 ```
 
-The marketplace lists `gen0sec-management-api` as renamed to `gen0sec`, so the
-refresh moves your install to the new name.
+Restart Claude Code afterwards. Without this, you would keep two `gen0sec`
+plugins and two MCP servers.
 
 ### Uninstall
 
 ```sh
 claude plugin uninstall gen0sec --scope user
-claude plugin marketplace remove gen0sec-skills
+claude plugin marketplace remove gen0sec
 claude mcp remove gen0sec            # only if you added the server with --no-skill
 rm -rf ~/.claude/skills/gen0sec-*    # only if you copied the skills
 ```
