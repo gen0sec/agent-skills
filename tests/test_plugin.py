@@ -112,6 +112,15 @@ class MarketplaceEntryTest(unittest.TestCase):
     def test_entry_points_at_the_repository_root(self):
         self.assertEqual(self.market["plugins"][0]["source"], "./")
 
+    def test_marketplace_is_named_gen0sec(self):
+        self.assertEqual(self.market["name"], "gen0sec")
+
+    def test_manifest_points_at_the_renamed_repository(self):
+        repo = "https://github.com/gen0sec/agent-skills"
+        self.assertEqual(self.m["repository"], repo)
+        self.assertEqual(self.m["homepage"], repo)
+        self.assertEqual(self.m["version"], "0.3.0")
+
     def test_the_old_plugin_name_maps_to_the_new_one(self):
         self.assertEqual(
             self.market.get("renames"), {"gen0sec-management-api": "gen0sec"}
@@ -143,13 +152,34 @@ class SkillsTest(unittest.TestCase):
 
     def test_readme_names_the_plugin_and_the_rename(self):
         text = (ROOT / "README.md").read_text()
-        self.assertIn("gen0sec@gen0sec-skills", text)
+        self.assertIn("gen0sec@gen0sec", text)
         self.assertIn("`gen0sec-management-api`", text)
         self.assertIn("version", text.lower())
 
-    def test_readme_refreshes_the_marketplace_and_does_not_reinstall(self):
+    def test_readme_shows_every_install_route(self):
         text = (ROOT / "README.md").read_text()
-        self.assertGreaterEqual(text.count("marketplace update gen0sec-skills"), 2)
+        for line in (
+            "npx skills add gen0sec/agent-skills -y",
+            "npx skills add gen0sec/agent-skills --skill gen0sec-rules -y",
+            "claude plugin marketplace add gen0sec/agent-skills",
+            "claude plugin install gen0sec@gen0sec",
+            "copilot plugin marketplace add gen0sec/agent-skills",
+            "copilot plugin install gen0sec@gen0sec",
+        ):
+            self.assertIn(line, text)
+
+    def test_readme_names_the_old_repo_and_marketplace_only_in_the_note(self):
+        text = (ROOT / "README.md").read_text()
+        head, sep, note = text.partition("### Renamed plugin")
+        self.assertTrue(sep)
+        note = note.split("\n### ", 1)[0]
+        self.assertIn("gen0sec-skills", note)
+        rest = head + text.partition("### Renamed plugin")[2][len(note) :]
+        self.assertNotIn("gen0sec/skills", rest)
+        self.assertNotIn("gen0sec-skills", rest)
+
+    def test_readme_does_not_reinstall(self):
+        text = (ROOT / "README.md").read_text()
         self.assertNotIn("uninstall gen0sec-management-api", text)
         self.assertNotIn("2.1.275", text)
 
