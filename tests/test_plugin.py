@@ -198,7 +198,7 @@ class SkillsTest(unittest.TestCase):
         note = note.split("\n### ", 1)[0]
         self.assertIn("gen0sec-skills", note)
         rest = head + text.partition("### Renamed plugin")[2][len(note) :]
-        self.assertNotIn("gen0sec/skills", rest)
+        self.assertNotRegex(rest, r"(?<!plugins/)gen0sec/skills")
         self.assertNotIn("gen0sec-skills", rest)
 
     def test_readme_does_not_reinstall(self):

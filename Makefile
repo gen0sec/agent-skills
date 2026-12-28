@@ -17,9 +17,8 @@ lint: ## Check formatting and style
 	ruff check .
 	ruff format --check .
 	$(PYTHON) -m json.tool .claude-plugin/marketplace.json > /dev/null
-	$(PYTHON) -m json.tool .claude-plugin/plugin.json > /dev/null
-	$(PYTHON) -m json.tool .mcp.json > /dev/null
-	@if command -v claude >/dev/null 2>&1; then claude plugin validate . --strict; elif [ -n "$$CI" ]; then echo "claude not found: CI needs it for plugin validate" >&2; exit 1; else echo "claude not found, skipping plugin validate"; fi
+	$(PYTHON) -m json.tool plugins/gen0sec/.claude-plugin/plugin.json > /dev/null
+	@if command -v claude >/dev/null 2>&1; then claude plugin validate . --strict && claude plugin validate plugins/gen0sec --strict; elif [ -n "$$CI" ]; then echo "claude not found: CI needs it for plugin validate" >&2; exit 1; else echo "claude not found, skipping plugin validate"; fi
 	@if command -v shellcheck >/dev/null 2>&1; then shellcheck install.sh; else echo "shellcheck not found, checking syntax only"; sh -n install.sh; fi
 
 fmt: ## Format the Python code

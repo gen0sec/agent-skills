@@ -13,7 +13,7 @@
   "plugins": [
     {
       "name": "gen0sec",
-      "source": "./",
+      "source": "./plugins/gen0sec",
       "description": "Gen0Sec skills: manage workspace security rules through the Management API, and write and check WAF and smart firewall rule expressions.",
       "category": "security"
     }
