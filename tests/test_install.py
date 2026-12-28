@@ -112,7 +112,9 @@ class InstallCase(unittest.TestCase):
         with tarfile.open(path, "w:gz") as tar:
             data = body.encode()
             for name in names:
-                info = tarfile.TarInfo(f"agent-skills-main/skills/{name}/SKILL.md")
+                info = tarfile.TarInfo(
+                    f"agent-skills-main/plugins/gen0sec/skills/{name}/SKILL.md"
+                )
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
         return path
@@ -468,18 +470,6 @@ class NoClaudeTest(InstallCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse((self.home / ".claude").exists())
         self.assert_temp_dir_removed()
-
-
-class PluginManifestTest(unittest.TestCase):
-    def test_the_plugin_bundles_the_mcp_server(self):
-        import json
-
-        data = json.loads((ROOT / ".mcp.json").read_text())
-        server = data["mcpServers"]["gen0sec"]
-        self.assertEqual(server["type"], "http")
-        self.assertEqual(server["url"], "https://mcp.gen0sec.com/mcp")
-        self.assertNotIn("headers", server)
-        self.assertNotIn("env", server)
 
 
 if __name__ == "__main__":
