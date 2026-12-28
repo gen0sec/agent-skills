@@ -1,8 +1,0 @@
-{
-  "mcpServers": {
-    "gen0sec": {
-      "type": "http",
-      "url": "https://mcp.gen0sec.com/mcp"
-    }
-  }
-}

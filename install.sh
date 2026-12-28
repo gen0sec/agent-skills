@@ -98,7 +98,7 @@ copy_skill() {
     src="${GEN0SEC_SKILLS_TARBALL:-$TARBALL_URL}"
 
     if [ "$DRY_RUN" = 1 ]; then
-        say "would run: download $src and copy its skills/* to $dest_root"
+        say "would run: download $src and copy its plugins/gen0sec/skills/* to $dest_root"
         return 0
     fi
 
@@ -121,7 +121,7 @@ copy_skill() {
     esac
     mkdir "$work/x"
     tar -xzf "$work/repo.tar.gz" -C "$work/x"
-    root=$(find "$work/x" -mindepth 2 -maxdepth 2 -type d -name skills -print | head -n 1)
+    root=$(find "$work/x" -mindepth 4 -maxdepth 4 -type d -path "*/plugins/gen0sec/skills" -print | head -n 1)
     found=0
     if [ -n "$root" ]; then
         for from in "$root"/*/; do
@@ -129,7 +129,7 @@ copy_skill() {
         done
     fi
     if [ "$found" = 0 ]; then
-        err "the archive does not contain any skill under skills/"
+        err "the archive does not contain any skill under plugins/gen0sec/skills/"
         return 1
     fi
 
@@ -209,7 +209,7 @@ main() {
     fi
 
     if [ "$WANT_SKILL" = 1 ]; then
-        # The plugin declares the MCP server in its .mcp.json, so installing it
+        # The plugin declares the MCP server in its plugin.json, so installing it
         # connects the server. `claude mcp add` would make a second one.
         migrate_old_marketplace
         run claude plugin marketplace add "$REPO" --scope "$SCOPE"

@@ -4,14 +4,15 @@ Agent skills for the [Gen0Sec](https://gen0sec.com) platform, plus the Gen0Sec
 MCP server. A skill is a folder with a `SKILL.md` that an agent loads when a
 task matches its description. The `gen0sec` plugin for
 [Claude Code](https://claude.com/product/claude-code) and GitHub Copilot CLI
-gives you all of them.
+gives you all of them. The plugin lives in
+[`plugins/gen0sec`](plugins/gen0sec).
 
 ## Skills
 
 | Skill | Use it to |
 |---|---|
-| [`gen0sec-management-api`](skills/gen0sec-management-api/SKILL.md) | Read and change workspace rules through the Gen0Sec Management API: access rules and lists, firewall, smart firewall, WAF and WAF rate-limit rules, and managed rule settings. |
-| [`gen0sec-rules`](skills/gen0sec-rules/SKILL.md) | Write and check Gen0Sec rule expressions (Wirefilter) for the WAF and the smart firewall, validated with the Gen0Sec MCP server before you use them. |
+| [`gen0sec-management-api`](plugins/gen0sec/skills/gen0sec-management-api/SKILL.md) | Read and change workspace rules through the Gen0Sec Management API: access rules and lists, firewall, smart firewall, WAF and WAF rate-limit rules, and managed rule settings. |
+| [`gen0sec-rules`](plugins/gen0sec/skills/gen0sec-rules/SKILL.md) | Write and check Gen0Sec rule expressions (Wirefilter) for the WAF and the smart firewall, validated with the Gen0Sec MCP server before you use them. |
 
 ## Install
 
@@ -120,7 +121,7 @@ curl -fsSL https://raw.githubusercontent.com/gen0sec/agent-skills/main/install.s
 It adds this repository as a plugin marketplace, installs the
 `gen0sec` plugin, and connects the Gen0Sec MCP server at
 `https://mcp.gen0sec.com/mcp`. The plugin declares that server in its
-`.mcp.json`, so installing the plugin is what connects it. Running the
+`plugin.json`, so installing the plugin is what connects it. Running the
 installer twice changes nothing.
 
 Then:
@@ -176,7 +177,7 @@ Inside Claude Code, the plugin commands are
 
 ```sh
 git clone https://github.com/gen0sec/agent-skills.git
-cp -r agent-skills/skills/* ~/.claude/skills/
+cp -r agent-skills/plugins/gen0sec/skills/* ~/.claude/skills/
 ```
 
 Use `.claude/skills/` inside a project to share the skills with that project
@@ -226,11 +227,12 @@ make lint      # static checks
 
 ### Releases
 
-The plugin version lives in `.claude-plugin/plugin.json` only; the
+The plugin version lives in
+`plugins/gen0sec/.claude-plugin/plugin.json` only; the
 marketplace entry does not repeat it. Bump `version` by hand in the commit
 that releases a change, because Claude Code updates an installed plugin only
-when its version changes. `make lint` runs `claude plugin validate . --strict`
-when the `claude` CLI is on `PATH`.
+when its version changes. `make lint` runs `claude plugin validate --strict`
+on the marketplace and on the plugin when the `claude` CLI is on `PATH`.
 
 Some tests compare the skill with the public Management API specification
 and need network access. They fail in CI when the specification cannot be

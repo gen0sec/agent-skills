@@ -10,8 +10,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILLS = ROOT / "skills"
-MANIFEST = ROOT / ".claude-plugin" / "plugin.json"
+PLUGIN = ROOT / "plugins" / "gen0sec"
+SKILLS = PLUGIN / "skills"
+MANIFEST = PLUGIN / ".claude-plugin" / "plugin.json"
 MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
 MAX_FILE = 5 * 1024 * 1024
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -83,8 +84,8 @@ class ManifestTest(unittest.TestCase):
     def test_icon_exists_inside_the_plugin_and_is_small(self):
         icon = self.m["icon"]
         self.assertTrue(icon.startswith("./"), icon)
-        path = (ROOT / icon).resolve()
-        self.assertTrue(path.is_relative_to(ROOT), icon)
+        path = (PLUGIN / icon).resolve()
+        self.assertTrue(path.is_relative_to(PLUGIN), icon)
         self.assertTrue(path.is_file(), icon)
         self.assertLess(path.stat().st_size, MAX_FILE)
 
@@ -93,6 +94,32 @@ class ManifestTest(unittest.TestCase):
         text = (ROOT / "LICENSE").read_text()
         self.assertIn("Apache License", text)
         self.assertIn("Version 2.0", text)
+
+    def test_the_plugin_ships_the_same_license(self):
+        copy = PLUGIN / "LICENSE"
+        self.assertTrue(copy.is_file(), f"missing {copy}")
+        self.assertEqual(copy.read_bytes(), (ROOT / "LICENSE").read_bytes())
+
+    def test_declares_the_mcp_server_without_a_credential(self):
+        self.assertEqual(
+            self.m.get("mcpServers"),
+            {"gen0sec": {"type": "http", "url": "https://mcp.gen0sec.com/mcp"}},
+        )
+
+
+class PluginFolderTest(unittest.TestCase):
+    def test_holds_the_plugin_and_no_root_only_file(self):
+        for name in (".claude-plugin/plugin.json", "skills", "assets", "README.md"):
+            self.assertTrue((PLUGIN / name).exists(), name)
+        for name in (
+            "install.sh",
+            "Makefile",
+            "tests",
+            "scripts/gen_operations.py",
+            ".github",
+            ".mcp.json",
+        ):
+            self.assertFalse((PLUGIN / name).exists(), name)
 
 
 class MarketplaceEntryTest(unittest.TestCase):
@@ -109,8 +136,10 @@ class MarketplaceEntryTest(unittest.TestCase):
             self.assertNotIn("version", plugin)
         self.assertNotIn("version", self.market.get("metadata", {}))
 
-    def test_entry_points_at_the_repository_root(self):
-        self.assertEqual(self.market["plugins"][0]["source"], "./")
+    def test_entry_points_at_the_plugin_folder(self):
+        source = self.market["plugins"][0]["source"]
+        self.assertEqual(source, "./plugins/gen0sec")
+        self.assertTrue((ROOT / source / ".claude-plugin" / "plugin.json").is_file())
 
     def test_marketplace_is_named_gen0sec(self):
         self.assertEqual(self.market["name"], "gen0sec")
@@ -139,12 +168,6 @@ class SkillsTest(unittest.TestCase):
             self.assertFalse(path.is_symlink(), path)
             if path.is_file():
                 self.assertLess(path.stat().st_size, MAX_FILE, path)
-
-    def test_mcp_json_is_a_remote_https_server(self):
-        data = json.loads((ROOT / ".mcp.json").read_text())
-        for server in data["mcpServers"].values():
-            self.assertEqual(server["type"], "http")
-            self.assertTrue(server["url"].startswith("https://"))
 
     def test_readme_has_enough_words(self):
         words = (ROOT / "README.md").read_text().split()
@@ -175,7 +198,7 @@ class SkillsTest(unittest.TestCase):
         note = note.split("\n### ", 1)[0]
         self.assertIn("gen0sec-skills", note)
         rest = head + text.partition("### Renamed plugin")[2][len(note) :]
-        self.assertNotIn("gen0sec/skills", rest)
+        self.assertNotRegex(rest, r"(?<!plugins/)gen0sec/skills")
         self.assertNotIn("gen0sec-skills", rest)
 
     def test_readme_does_not_reinstall(self):

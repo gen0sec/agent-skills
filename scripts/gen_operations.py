@@ -17,6 +17,8 @@ from pathlib import Path
 DEFAULT_SPEC_URL = "https://api.gen0sec.com/management/v1/openapi.json"
 DEFAULT_OUT = (
     Path(__file__).resolve().parent.parent
+    / "plugins"
+    / "gen0sec"
     / "skills"
     / "gen0sec-management-api"
     / "references"

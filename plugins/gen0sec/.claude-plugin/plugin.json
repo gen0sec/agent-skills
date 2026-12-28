@@ -20,6 +20,12 @@
     "gen0sec",
     "mcp"
   ],
+  "mcpServers": {
+    "gen0sec": {
+      "type": "http",
+      "url": "https://mcp.gen0sec.com/mcp"
+    }
+  },
   "icon": "./assets/logo.svg",
   "documentationUrl": "https://docs.gen0sec.com",
   "supportUrl": "https://gen0sec.com/contact-us",
